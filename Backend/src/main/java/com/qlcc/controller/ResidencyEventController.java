@@ -6,9 +6,11 @@ import com.qlcc.service.ResidencyEventService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.Map;
 
 /** Bien dong (F-BD-01..06). */
@@ -26,9 +28,11 @@ public class ResidencyEventController {
     public Page<Map<String, Object>> list(@RequestParam(required = false) String search,
                                           @RequestParam(required = false) Long apartmentId,
                                           @RequestParam(required = false) ResidencyEventType type,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
                                           @RequestParam(defaultValue = "0") int page,
                                           @RequestParam(defaultValue = "10") int size) {
-        return eventService.list(search, apartmentId, type, PageRequest.of(page, size));
+        return eventService.list(search, apartmentId, type, fromDate, toDate, PageRequest.of(page, size));
     }
 
     @PostMapping

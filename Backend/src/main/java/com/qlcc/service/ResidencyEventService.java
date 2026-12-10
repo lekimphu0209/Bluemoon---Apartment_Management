@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -38,16 +39,32 @@ public class ResidencyEventService {
     }
 
     public Page<Map<String, Object>> list(String search, Long apartmentId, ResidencyEventType type,
-                                          Pageable pageable) {
-        List<ResidencyEvent> all = eventRepository.findAll().stream()
-                .filter(e -> apartmentId == null || e.getApartment().getId().equals(apartmentId))
-                .filter(e -> type == null || e.getType() == type)
-                .filter(e -> search == null || search.isBlank()
-                        || e.getResident().getFullName().toLowerCase().contains(search.toLowerCase()))
+                                          LocalDate fromDate, LocalDate toDate, Pageable pageable) {
+        // Sap xep toan bo events giam dan de xac dinh "moi nhat" cua moi nguoi
+        List<ResidencyEvent> sorted = eventRepository.findAll().stream()
                 .sorted(Comparator.comparing(ResidencyEvent::getEventDate).reversed()
                         .thenComparing(Comparator.comparing(ResidencyEvent::getId).reversed()))
                 .collect(Collectors.toList());
-        return FeeTypeService.pageOf(all, pageable).map(this::toDto);
+        Set<Long> latestIds = new HashSet<>();
+        Set<Long> seenResidents = new HashSet<>();
+        for (ResidencyEvent e : sorted) {
+            if (seenResidents.add(e.getResident().getId())) latestIds.add(e.getId());
+        }
+
+        List<ResidencyEvent> all = sorted.stream()
+                .filter(e -> apartmentId == null || e.getApartment().getId().equals(apartmentId))
+                .filter(e -> type == null || e.getType() == type)
+                .filter(e -> fromDate == null || !e.getEventDate().isBefore(fromDate))
+                .filter(e -> toDate == null || !e.getEventDate().isAfter(toDate))
+                .filter(e -> search == null || search.isBlank()
+                        || e.getResident().getFullName().toLowerCase().contains(search.toLowerCase()))
+                .collect(Collectors.toList());
+        Set<Long> finalLatest = latestIds;
+        return FeeTypeService.pageOf(all, pageable).map(e -> {
+            Map<String, Object> d = toDto(e);
+            d.put("latest", finalLatest.contains(e.getId()));
+            return d;
+        });
     }
 
     public List<Map<String, Object>> listByResident(Long residentId) {

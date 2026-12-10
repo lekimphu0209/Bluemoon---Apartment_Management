@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # .gitignore DUY NHAT cho toan repo (Backend + FrontEnd + Docker)
 # Khong tao them .gitignore con trong Backend/ hay FrontEnd/
 # ============================================================
@@ -34,7 +34,7 @@ mysql/data/
 
 # ---------- Log & artefact test tam thoi ----------
 *.log
-test-results*.txt
+*test-results*.txt
 tr*.txt
 .jwt
 .rid

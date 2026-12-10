@@ -20,7 +20,7 @@
 
 - **Backend**: Spring Boot REST API, kiến trúc phân lớp (controller → service → repository → entity), bảo mật Spring Security + JWT, JPA/Hibernate ORM
 - **Frontend**: React 18 SPA, Chakra UI, React Router, Axios với JWT interceptor
-- **Database**: MySQL 8 trên Docker, schema tự sinh bởi JPA
+- **Database**: MySQL trên Docker, schema quản lý bởi Flyway (`db/migration` V1..V6), Hibernate chỉ `validate`
 - **Triển khai**: Docker Compose orchestrate 3 services (MySQL, Backend, Frontend/Nginx), cấu hình tập trung qua file `.env` ở root
 
 ## Cấu trúc thư mục
@@ -63,9 +63,11 @@ QLCC/                          ← ROOT repo (git, docker compose, config dùng 
 │
 ├── docs/                      ← Tài liệu & hình ảnh
 │   ├── PLAN.md                # Kế hoạch / phân tích
+│   ├── UI-FLOW.md             # Đặc tả luồng màn hình, API, route từng trang
 │   └── images/                # Ảnh minh hoạ README
 ├── scripts/
-│   └── e2e-backend.ps1        # Script test API end-to-end bằng PowerShell
+│   ├── e2e-backend.ps1        # Test API end-to-end (resident, fee, vehicle, account)
+│   └── smoke-api.ps1          # Smoke test nhanh: login, danh sách, dashboard
 └── mysql/data/                # Volume MySQL (gitignore)
 ```
 
@@ -158,25 +160,28 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=1234567890
 </pre>
 
-### Cách 2: Chạy local để develop
+### Cách 2: Chạy local (không cần Docker)
 
-1. **MySQL**: chỉ chạy riêng mysql bằng docker:
+Yêu cầu: **Java 17+**, **Node.js 18+**, **MySQL 8**.
+
+**1. MySQL** — tạo database rỗng (schema và data mẫu sẽ được backend tự tạo):
 
 <pre>
-docker compose up -d mysql
+CREATE DATABASE bluemoon_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 </pre>
 
-2. **Backend** (yêu cầu Java 17 + Maven, hoặc dùng `mvnw` có sẵn):
+Backend mặc định kết nối `localhost:3306` với user `root` / password `1`. Nếu MySQL của bạn khác, sửa `spring.datasource.username/password` trong `Backend/src/main/resources/application.properties`.
+
+**2. Backend**:
 
 <pre>
 cd Backend
-./mvnw clean install
-./mvnw spring-boot:run
+.\mvnw.cmd spring-boot:run
 </pre>
 
-Backend chạy ở `http://localhost:9090`. Để dùng tính năng OTP qua email, điền `spring.mail.username` và `spring.mail.password` (app password của Gmail: https://myaccount.google.com/apppasswords) trong `Backend/src/main/resources/application.properties`.
+Chạy ở `http://localhost:9090`. Lần đầu Flyway tự tạo schema + seed sẵn data mẫu. Tài khoản admin: `admin` / `1234567890`. (Tính năng OTP email cần điền `spring.mail.username/password` — app password của Gmail — trong `application.properties`.)
 
-3. **Frontend** (yêu cầu Node.js 18 + npm):
+**3. Frontend**:
 
 <pre>
 cd FrontEnd
@@ -184,7 +189,54 @@ npm install
 npm start
 </pre>
 
-Frontend dev chạy ở `http://localhost:3000`. URL backend được cấu hình qua `REACT_APP_API_BASE_URL` trong `FrontEnd/.env` (local) hoặc build arg từ `.env` root (Docker).
+Chạy ở `http://localhost:3000`, tự trỏ tới `http://localhost:9090/api`.
+
+#### Máy chưa có MySQL?
+
+Tải bản ZIP portable (không cần cài đặt/quyền admin): `mysql-8.0.44-winx64.zip` tại https://dev.mysql.com/downloads/mysql/ (mục *Windows ZIP Archive*). Giải nén vào thư mục bất kỳ, ví dụ `<thu-muc-mysql>`. Tạo `<thu-muc-mysql>\my.ini`:
+
+<pre>
+[mysqld]
+basedir=<thu-muc-mysql>/mysql-8.0.44-winx64
+datadir=<thu-muc-mysql>/data
+port=3306
+character-set-server=utf8mb4
+</pre>
+
+Khởi tạo và chạy (mỗi lệnh một terminal, chạy trong thư mục `bin`):
+
+<pre>
+.\mysqld.exe --defaults-file="<thu-muc-mysql>\my.ini" --initialize-insecure --console
+.\mysqld.exe --defaults-file="<thu-muc-mysql>\my.ini" --console
+</pre>
+
+Sang terminal khác, đặt password root khớp với config backend + tạo database:
+
+<pre>
+.\mysql.exe -u root --skip-password -e "ALTER USER 'root'@'localhost' IDENTIFIED BY '1'; CREATE DATABASE IF NOT EXISTS bluemoon_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY '1'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;"
+</pre>
+
+#### Chạy nhanh hằng ngày
+
+Máy đã setup xong (MySQL portable sẵn) thì một lệnh start cả 3 thành phần:
+
+<pre>
+powershell -File scripts\start-local.ps1
+</pre>
+
+> Lưu ý: data trong `mysql/data/` (volume Docker cũ) không tự chuyển sang local. Cần giữ thì `mysqldump` từ container cũ một lần rồi import trước khi chạy backend lần đầu.
+
+## Phân công phát triển giao diện (3 thành viên)
+
+Chi tiết giao việc từng file cho nhóm **Danh mục** (Khoản thu / Căn hộ / Người dân): **`docs/PHAN-CONG.md`**.
+
+| Thành viên | Trang | Route |
+|---|---|---|
+| TV1 | Khoản thu | `/app/khoan-thu/*` |
+| TV2 | Căn hộ | `/app/can-ho/*` |
+| TV3 | Người dân | `/app/nguoi-dan/*` |
+
+Đặc tả màn hình + luồng điều hướng: `docs/UI-FLOW.md`. Đã xong: đăng nhập, tổng quan, tài khoản, layout `SpecLayout` + theme `spec.css`.
 
 ## Liên hệ
 Cảm ơn các bạn đã đọc 😄🌞😊🙏. 

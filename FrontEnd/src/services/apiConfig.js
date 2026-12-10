@@ -72,7 +72,7 @@ api.interceptors.response.use(
       else if (status === 401) {
         console.error('Authentication Error: Token expired or invalid');
         localStorage.removeItem('token');
-        window.location.href = '/auth/sign-in';
+        window.location.href = '/dang-nhap';
       }
       // Xử lý lỗi 500 - Internal Server Error
       else if (status === 500) {

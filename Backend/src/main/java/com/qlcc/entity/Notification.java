@@ -27,7 +27,8 @@ public class Notification {
 
     @Column
     private String linkHeader;
-    @Column
+
+    @Column(name = "link_api")
     private String linkAPI;
 
 

@@ -17,7 +17,7 @@ const AuthGuard = ({ children }) => {
           duration: 3000,
           isClosable: true,
         });
-        navigate("/auth/sign-in", { replace: true });
+        navigate("/dang-nhap", { replace: true });
       }
     };
 
