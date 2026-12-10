@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { setupMockInterceptor } from './mockApi';
 
 const API_URL = process.env.REACT_APP_API_BASE_URL ? process.env.REACT_APP_API_BASE_URL + '/api' : 'http://localhost:9090/api';
 
@@ -10,9 +9,6 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
-
-// Setup mock interceptor (chỉ hoạt động khi bật USE_MOCK_API)
-setupMockInterceptor(api);
 
 // Thêm interceptor để đính kèm token với mỗi request
 api.interceptors.request.use(
@@ -76,7 +72,7 @@ api.interceptors.response.use(
       else if (status === 401) {
         console.error('Authentication Error: Token expired or invalid');
         localStorage.removeItem('token');
-        window.location.href = '/auth/sign-in';
+        window.location.href = '/dang-nhap';
       }
       // Xử lý lỗi 500 - Internal Server Error
       else if (status === 500) {

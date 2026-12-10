@@ -59,4 +59,14 @@ public interface FeeRecordRepository extends JpaRepository<FeeRecord, Long>, Jpa
 
     @Query("SELECT COALESCE(SUM(fr.amount), 0) FROM FeeRecord fr WHERE fr.status = :status")
     java.math.BigDecimal sumAmountByStatus(@Param("status") BillStatus status);
+
+    // ---- Dashboard stats ----
+    @Query("SELECT fr.period, fr.status, COUNT(fr), COALESCE(SUM(fr.amount), 0) FROM FeeRecord fr GROUP BY fr.period, fr.status ORDER BY fr.period")
+    List<Object[]> revenueByPeriodAndStatus();
+
+    @Query("SELECT fr.feeType.name, fr.feeType.type, COUNT(fr), COALESCE(SUM(fr.amount), 0) FROM FeeRecord fr WHERE fr.status = :status GROUP BY fr.feeType ORDER BY SUM(fr.amount) DESC")
+    List<Object[]> topFeeTypesByAmount(@Param("status") BillStatus status);
+
+    @Query("SELECT fr.status, COUNT(fr), COALESCE(SUM(fr.amount), 0) FROM FeeRecord fr GROUP BY fr.status")
+    List<Object[]> totalsByStatus();
 }
